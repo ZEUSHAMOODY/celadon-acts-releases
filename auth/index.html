@@ -46,6 +46,7 @@
   const query = new URLSearchParams(location.search);
   const error = hash.get("error_description") || query.get("error_description");
   const type = hash.get("type") || query.get("type");
+  history.replaceState(null, "", location.pathname); // keep tokens out of the address bar and history
 
   if (error) {
     show("⚠️", "This link didn't work", error.replace(/\+/g, " ") +
@@ -78,7 +79,6 @@
   } else {
     show("🏡", "Celadon ACTS", "Open the app on your phone to continue.", openApp);
   }
-  history.replaceState(null, "", location.pathname); // keep tokens out of the address bar and history
 </script>
 </body>
 </html>
