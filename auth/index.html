@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Celadon ACTS</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #E3EADB; color: #0E2A1E;
+         font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(420px, calc(100% - 40px)); background: #FAF7EF; border-radius: 20px; padding: 32px 28px;
+         box-shadow: 0 10px 40px rgba(23, 59, 44, .15); text-align: center; }
+  .brand { font-weight: 800; letter-spacing: .08em; color: #2F5D50; font-size: 14px; }
+  h1 { font-size: 24px; margin: 14px 0 8px; }
+  p { margin: 0 0 18px; color: #2F5D50; }
+  .icon { font-size: 44px; }
+  a.button, button { display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: 14px; padding: 14px;
+         background: #2F5D50; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  input { width: 100%; box-sizing: border-box; padding: 13px 14px; margin: 0 0 12px; border-radius: 12px;
+         border: 1px solid #9DB592; font: inherit; background: #fff; }
+  .error { color: #A3261B; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">CELADON ACTS</div>
+  <div id="view"><p>One moment…</p></div>
+</main>
+<script type="module">
+  // Supabase sends people here from confirmation and password-reset emails. Only the PUBLIC anon key is used.
+  const SUPABASE_URL = "https://zirxmjmisnbdsxemzlvz.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inppcnhtam1pc25iZHN4ZW16bHZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Mjg0NTUsImV4cCI6MjExMjEwNDQ1NX0.iF16_G1FVPUU7HMyeJRIKDm8JynI5aoLhqvJL22XXSE";
+  const view = document.getElementById("view");
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const openApp = isAndroid ? '<a class="button" href="celadon://app">Open Celadon ACTS</a>' : "";
+  const show = (icon, title, text, extra = "") => {
+    view.innerHTML = '<div class="icon">' + icon + '</div><h1></h1><p></p>' + extra;
+    view.querySelector("h1").textContent = title;
+    view.querySelector("p").textContent = text;
+  };
+
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  const error = hash.get("error_description") || query.get("error_description");
+  const type = hash.get("type") || query.get("type");
+
+  if (error) {
+    show("⚠️", "This link didn't work", error.replace(/\+/g, " ") +
+      ". Links expire after a while and work only once. Request a new one from the app.", openApp);
+  } else if (type === "recovery") {
+    show("🔑", "Choose a new password", "Use at least 8 characters.",
+      '<form id="f"><input id="pw" type="password" autocomplete="new-password" minlength="8" placeholder="New password" required>' +
+      '<input id="pw2" type="password" autocomplete="new-password" minlength="8" placeholder="Repeat it" required>' +
+      '<p id="msg" class="error" hidden></p><button id="save">Save password</button></form>');
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY,
+      { auth: { persistSession: false, detectSessionInUrl: true, flowType: "implicit" } });
+    const msg = document.getElementById("msg");
+    document.getElementById("f").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById("pw").value;
+      if (pw !== document.getElementById("pw2").value) { msg.textContent = "The passwords don't match."; msg.hidden = false; return; }
+      const save = document.getElementById("save");
+      save.disabled = true; msg.hidden = true;
+      const { error } = await supabase.auth.updateUser({ password: pw });
+      if (error) { msg.textContent = error.message; msg.hidden = false; save.disabled = false; return; }
+      await supabase.auth.signOut();
+      show("✅", "Password changed", "Go back to Celadon ACTS and sign in with your new password.", openApp);
+    });
+  } else if (type === "signup" || type === "invite" || type === "email_change" || type === "magiclink" || query.has("code")) {
+    show("✅", "Email confirmed", "Your account is ready. Go back to Celadon ACTS and sign in.", openApp);
+  } else {
+    show("🏡", "Celadon ACTS", "Open the app on your phone to continue.", openApp);
+  }
+  history.replaceState(null, "", location.pathname); // keep tokens out of the address bar and history
+</script>
+</body>
+</html>
